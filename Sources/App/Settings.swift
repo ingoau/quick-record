@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import ServiceManagement
 
 @MainActor @Observable
 final class Preferences {
@@ -17,12 +18,35 @@ final class Preferences {
         didSet { UserDefaults.standard.set(folder, forKey: "folder") }
     }
 
+    var loginStatus = SMAppService.mainApp.status
+    var loginError: String?
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                if loginStatus != .requiresApproval {
+                    try SMAppService.mainApp.register()
+                }
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            loginError = error.localizedDescription
+        }
+        loginStatus = SMAppService.mainApp.status
+        if enabled && loginStatus == .requiresApproval {
+            loginError = nil
+            SMAppService.openSystemSettingsLoginItems()
+        }
+    }
+
     var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
     var accessibility = AXIsProcessTrusted()
     var onShortcutChange: ((Shortcut) -> Void)?
     var onPermissionChange: (() -> Void)?
 
     func refresh() {
+        loginStatus = SMAppService.mainApp.status
         microphone = AVCaptureDevice.authorizationStatus(for: .audio)
         let trusted = AXIsProcessTrusted()
         if accessibility != trusted {
@@ -96,11 +120,19 @@ struct SettingsView: View {
                 } label: {
                     Label("Save recordings to", systemImage: "folder")
                 }
+                Toggle(isOn: Binding(
+                    get: { preferences.loginStatus == .enabled },
+                    set: preferences.setLaunchAtLogin
+                )) {
+                    Label("Launch at Login", systemImage: "power")
+                }
+                .toggleStyle(.switch)
             } footer: {
-                if preferences.shortcut == .function {
-                    Text("If Globe opens another app, choose “Do Nothing” for the Globe key in Keyboard settings.")
-                } else {
-                    Text("Release to paste the audio file, or press Esc to discard it.")
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Double-press to record hands-free. Press once to stop and paste, or Esc to discard.")
+                    if preferences.shortcut == .function {
+                        Text("If Globe opens another app, choose “Do Nothing” for the Globe key in Keyboard settings.")
+                    }
                 }
             }
             Section {
@@ -118,7 +150,15 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .scrollDisabled(true)
-        .frame(width: 460, height: preferences.shortcut == .function ? 348 : 330)
+        .frame(width: 460, height: preferences.shortcut == .function ? 422 : 388)
+        .alert("Couldn’t change Launch at Login", isPresented: Binding(
+            get: { preferences.loginError != nil },
+            set: { if !$0 { preferences.loginError = nil } }
+        )) {
+            Button("OK") { preferences.loginError = nil }
+        } message: {
+            Text(preferences.loginError ?? "")
+        }
         .task {
             while !Task.isCancelled {
                 preferences.refresh()

@@ -5,6 +5,7 @@ import AVFoundation
 private final class Indicator {
     var message: String?
     var icon = ""
+    var handsFree = false
     var duration = "0:00"
     var levels = Array(repeating: 0.0, count: 21)
 }
@@ -24,6 +25,9 @@ private struct Badge: View {
                         Capsule().frame(width: 2.5, height: 3 + 21 * state.levels[i])
                     }
                 }.frame(height: 24)
+                if state.handsFree {
+                    Image(systemName: "lock.fill").accessibilityLabel("Hands-free recording")
+                }
                 Text(state.duration).font(.body.monospacedDigit().weight(.medium))
             }
         }
@@ -57,8 +61,9 @@ final class HUD {
         panel.contentView = NSHostingView(rootView: Badge(state: state))
     }
 
-    func recording(_ recorder: AVAudioRecorder) {
+    func recording(_ recorder: AVAudioRecorder, handsFree: Bool) {
         reset()
+        state.handsFree = handsFree
         state.message = nil
         state.duration = "0:00"
         state.levels = Array(repeating: 0, count: state.levels.count)

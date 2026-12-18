@@ -62,12 +62,16 @@ final class ShortcutMonitor {
     private func handle(_ event: NSEvent) {
         let flags = event.modifierFlags
         let held = shortcut.isHeld(flags)
+        if event.type == .keyDown && event.keyCode == 53 {
+            act(hold.cancel(held: held))
+            return
+        }
         let interrupted = event.type == .keyDown || (held && !shortcut.isAlone(flags))
-        act(hold.update(held: held, interrupted: interrupted))
+        act(hold.update(held: held, at: event.timestamp, interrupted: interrupted))
     }
 
     func cancel() {
-        act(hold.update(held: false, interrupted: true))
+        act(hold.cancel())
     }
 
     private func act(_ action: HoldGesture.Action?) {
@@ -89,13 +93,13 @@ final class ShortcutMonitor {
             let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self, !self.shortcut.isAlone(NSEvent.modifierFlags) else { return }
-                    self.act(self.hold.update(held: false))
+                    self.act(self.hold.update(held: false, at: ProcessInfo.processInfo.systemUptime))
                 }
             }
             watchdog = timer
             RunLoop.main.add(timer, forMode: .common)
             onAction?(action)
-        case .disarm, .cancel, .finish:
+        case .startHandsFree, .disarm, .cancel, .finish:
             delay?.cancel()
             watchdog?.invalidate()
             onAction?(action)

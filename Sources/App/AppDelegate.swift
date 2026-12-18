@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         preferences.onPermissionChange = { [weak self] in self?.monitor.start() }
         monitor.onAction = { [weak self] action in
             switch action {
-            case .start: self?.begin()
+            case .start, .startHandsFree: self?.begin(handsFree: action == .startHandsFree)
             case .finish: self?.finish()
             case .cancel: self?.cancelRecording()
             case .arm, .disarm: break
@@ -128,10 +128,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         settings = nil
     }
 
-    private func begin() {
+    private func begin(handsFree: Bool) {
         pendingPaste?.cancel()
         preferences.refresh()
         guard preferences.microphone == .authorized else {
+            monitor.cancel()
             showSettings()
             hud.notify("Allow microphone access to record.", icon: "mic.slash")
             return
@@ -140,8 +141,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             let store = RecordingStore(folder: preferences.folder, fallback: Preferences.defaultFolder)
             let audio = try recorder.start(in: store)
             updateIcon(recording: true)
-            hud.recording(audio)
+            hud.recording(audio, handsFree: handsFree)
         } catch {
+            monitor.cancel()
             hud.notify("Can’t record. Check the microphone and save folder.", icon: "exclamationmark.triangle")
         }
     }
