@@ -114,9 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if settings == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(preferences: preferences)))
             window.styleMask = [.titled, .closable, .miniaturizable]
-            window.title = "Quick Record Settings"
-            window.titleVisibility = .hidden
-            window.titlebarAppearsTransparent = true
+            window.title = "Quick Record"
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.center()

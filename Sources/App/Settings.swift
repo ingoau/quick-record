@@ -71,67 +71,54 @@ struct SettingsView: View {
     @Bindable var preferences: Preferences
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 13) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
-                    .frame(width: 60, height: 60)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Quick Record").font(.title2.bold())
-                    Text("Hold to record. Release to paste the audio file.")
-                        .foregroundStyle(.secondary)
+        Form {
+            Section {
+                Picker(selection: $preferences.shortcut) {
+                    ForEach(Shortcut.allCases, id: \.self) { key in
+                        Text(key.rawValue).tag(key)
+                    }
+                } label: {
+                    Label("Hold to record", systemImage: "keyboard")
                 }
-            }
-            .padding(.horizontal, 20).padding(.top, 12)
-            Form {
-                Section {
-                    Picker(selection: $preferences.shortcut) {
-                        ForEach(Shortcut.allCases, id: \.self) { key in
-                            Text(key.rawValue).tag(key)
+                LabeledContent {
+                    Menu {
+                        Button("Choose Folder…", action: preferences.chooseFolder)
+                        Button("Use Default Folder") {
+                            preferences.folder = Preferences.defaultFolder
                         }
                     } label: {
-                        Label("Hold to record", systemImage: "keyboard")
+                        Label(preferences.folder.lastPathComponent, systemImage: "folder.fill")
+                            .lineLimit(1).truncationMode(.middle)
                     }
-                    LabeledContent {
-                        Menu {
-                            Button("Choose Folder…", action: preferences.chooseFolder)
-                            Button("Use Default Folder") {
-                                preferences.folder = Preferences.defaultFolder
-                            }
-                        } label: {
-                            Label(preferences.folder.lastPathComponent, systemImage: "folder.fill")
-                                .lineLimit(1).truncationMode(.middle)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: 196)
-                        .help(preferences.folder.path)
-                    } label: {
-                        Label("Save recordings to", systemImage: "folder")
-                    }
-                } footer: {
-                    if preferences.shortcut == .function {
-                        Text("If Globe opens another app, choose “Do Nothing” for the Globe key in Keyboard settings.")
-                    } else {
-                        Text("Press Esc while recording to discard the clip.")
-                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 196, alignment: .trailing)
+                    .help(preferences.folder.path)
+                } label: {
+                    Label("Save recordings to", systemImage: "folder")
                 }
-                Section {
-                    permission("Microphone", symbol: "mic", detail: "Record audio on this Mac.",
-                               granted: preferences.microphone == .authorized,
-                               action: preferences.requestMicrophone)
-                    permission("Accessibility", symbol: "accessibility", detail: "Listen for the shortcut and paste into other apps.",
-                               granted: preferences.accessibility,
-                               action: preferences.requestAccessibility)
-                } header: {
-                    Text("Permissions")
-                } footer: {
-                    Text("If an app can’t paste audio, the recording stays on your clipboard.")
+            } footer: {
+                if preferences.shortcut == .function {
+                    Text("If Globe opens another app, choose “Do Nothing” for the Globe key in Keyboard settings.")
+                } else {
+                    Text("Release to paste the audio file, or press Esc to discard it.")
                 }
             }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
+            Section {
+                permission("Microphone", symbol: "mic", detail: "Record audio on this Mac.",
+                           granted: preferences.microphone == .authorized,
+                           action: preferences.requestMicrophone)
+                permission("Accessibility", symbol: "accessibility", detail: "Listen for the shortcut and paste into other apps.",
+                           granted: preferences.accessibility,
+                           action: preferences.requestAccessibility)
+            } header: {
+                Text("Permissions")
+            } footer: {
+                Text("If an app can’t paste audio, the recording stays on your clipboard.")
+            }
         }
-        .frame(width: 460, height: 416)
+        .formStyle(.grouped)
+        .scrollDisabled(true)
+        .frame(width: 460, height: preferences.shortcut == .function ? 348 : 330)
         .task {
             while !Task.isCancelled {
                 preferences.refresh()
