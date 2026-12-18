@@ -21,7 +21,17 @@ final class Preferences {
     var loginStatus = SMAppService.mainApp.status
     var loginError: String?
 
-    func setLaunchAtLogin(_ enabled: Bool) {
+    var launchAtLogin: Bool {
+        get { loginStatus == .enabled }
+        set { setLaunchAtLogin(newValue) }
+    }
+
+    var showLoginError: Bool {
+        get { loginError != nil }
+        set { if !newValue { loginError = nil } }
+    }
+
+    private func setLaunchAtLogin(_ enabled: Bool) {
         do {
             if enabled {
                 if loginStatus != .requiresApproval {
@@ -120,10 +130,7 @@ struct SettingsView: View {
                 } label: {
                     Label("Save recordings to", systemImage: "folder")
                 }
-                Toggle(isOn: Binding(
-                    get: { preferences.loginStatus == .enabled },
-                    set: preferences.setLaunchAtLogin
-                )) {
+                Toggle(isOn: $preferences.launchAtLogin) {
                     Label("Launch at Login", systemImage: "power")
                 }
                 .toggleStyle(.switch)
@@ -151,10 +158,7 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .scrollDisabled(true)
         .frame(width: 460, height: preferences.shortcut == .function ? 422 : 388)
-        .alert("Couldn’t change Launch at Login", isPresented: Binding(
-            get: { preferences.loginError != nil },
-            set: { if !$0 { preferences.loginError = nil } }
-        )) {
+        .alert("Couldn’t change Launch at Login", isPresented: $preferences.showLoginError) {
             Button("OK") { preferences.loginError = nil }
         } message: {
             Text(preferences.loginError ?? "")
