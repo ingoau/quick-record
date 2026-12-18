@@ -1,0 +1,45 @@
+name: Build Quick Record
+
+on:
+  push:
+    branches: [main]
+    tags: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: swift test
+      - name: Build and verify universal DMG
+        run: ./scripts/build.sh "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Quick-Record
+          path: dist/Quick-Record.dmg
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag' && github.event.created
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Quick-Record
+      - name: Publish the tagged build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Quick-Record.dmg \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Quick Record $GITHUB_REF_NAME" \
+            --notes "For macOS 14 or later on Apple silicon and Intel. This build is ad hoc signed and has not been notarized by Apple."
